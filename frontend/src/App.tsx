@@ -7,6 +7,7 @@ import ResultsPage from './pages/ResultsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import SearchPage from './pages/SearchPage';
+import ForwardCheckPage from './pages/ForwardCheckPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { OverviewPage } from './pages/OverviewPage';
 
@@ -19,6 +20,7 @@ export default function App() {
           <Route index element={<OverviewPage />} />
           <Route path="new" element={<NewAnalysisPage />} />
           <Route path="search" element={<SearchPage />} />
+          <Route path="forward-check" element={<ForwardCheckPage />} />
           <Route path="analysis/:id/progress" element={<AnalysisProgressPage />} />
           <Route path="analysis/:id" element={<ResultsPage />} />
           <Route path="results/:id" element={<ResultsPage />} />

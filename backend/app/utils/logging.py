@@ -11,8 +11,10 @@ import re
 
 _SECRET_PATTERNS = [
     (re.compile(r"(apiKey=)[^&\s]+", re.IGNORECASE), r"\1***REDACTED***"),
+    (re.compile(r"([?&]key=)[^&\s]+", re.IGNORECASE), r"\1***REDACTED***"),
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]+", re.IGNORECASE), r"\1***REDACTED***"),
     (re.compile(r"(tvly-)[A-Za-z0-9_\-]+"), r"\1***REDACTED***"),
+    (re.compile(r"(AIza)[A-Za-z0-9_\-]+"), r"\1***REDACTED***"),
 ]
 
 

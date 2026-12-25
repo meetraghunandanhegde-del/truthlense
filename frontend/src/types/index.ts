@@ -103,3 +103,35 @@ export interface NewsArticle {
   urlToImage?: string;
   content?: string;
 }
+
+export interface FactCheckMatch {
+  reviewed_claim: string;
+  claimant?: string | null;
+  publisher: string;
+  publisher_site?: string | null;
+  rating: string;
+  review_date?: string | null;
+  url?: string | null;
+  title?: string | null;
+  is_same_claim: boolean;
+  match_label: 'Match' | 'Related, may not be the same claim';
+  mismatch_reason?: string | null;
+}
+
+export interface ForwardClaimResult {
+  claim_number: number;
+  claim_text: string;
+  claim_type: string;
+  status: 'matched' | 'no_match' | 'api_error';
+  notice?: string | null;
+  matches: FactCheckMatch[];
+}
+
+export interface ForwardCheckResponse {
+  checked_at: string;
+  api_configured: boolean;
+  extracted_count: number;
+  error_message?: string | null;
+  claims: ForwardClaimResult[];
+  disclaimer: string;
+}

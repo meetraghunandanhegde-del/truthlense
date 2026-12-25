@@ -33,6 +33,8 @@ class Settings(BaseSettings):
 
     # Optional external integrations (post-MVP)
     TAVILY_API_KEY: str = ""
+    GOOGLE_FACT_CHECK_API_KEY: str = ""
+    GOOGLE_FACT_CHECK_BASE_URL: str = "https://factchecktools.googleapis.com/v1alpha1"
     ENABLE_TAVILY: bool = False
     ENABLE_FACT_CHECK_API: bool = False
 

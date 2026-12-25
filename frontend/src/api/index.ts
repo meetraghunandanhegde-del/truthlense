@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Analysis, AnalysisStatus, NewsArticle } from '../types';
+import type { Analysis, AnalysisStatus, ForwardCheckResponse, NewsArticle } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -84,6 +84,11 @@ export async function getTopics(): Promise<string[]> {
 
 export async function checkHealth(): Promise<{ status: string; ollama_available: boolean }> {
   const res = await api.get('/health');
+  return res.data;
+}
+
+export async function checkForward(text: string): Promise<ForwardCheckResponse> {
+  const res = await api.post('/forward-check', { text });
   return res.data;
 }
 

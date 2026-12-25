@@ -15,6 +15,7 @@ Modern readers encounter dense headlines combining verified statistics, forward-
 ## Key Features
 
 - **4 Article Input Modes**: News discovery search (NewsAPI + Demo fallback), URL extraction (`Trafilatura`), raw text paste with validation, and 3 curated sample articles.
+- **WhatsApp Forward Checker**: Extracts up to 3 checkable claims from pasted forwards and checks Google Fact Check Tools API (`claims:search`) with match alignment checks.
 - **7-Step Asynchronous Pipeline**: Non-blocking background workflow with frontend status polling (`Reading article` → `Extracting claims` → `Finding related coverage` → `Comparing evidence` → `Evaluating source quality` → `Analyzing language signals` → `Preparing report`).
 - **Hybrid AI + Deterministic Architecture**: Local LLM (`Ollama` / `llama3.2:3b`) extracts structured claims, repairs malformed JSON on retry, and drafts evidence-grounded explanations; deterministic Python logic calculates evidence matching, assistive source quality scores, verdicts, and confidence estimates.
 - **12-Signal Language & Framing Analysis**: Flags sensational headlines, excessive capitalization, fear/anger wording, false urgency, absolutist terms, unsupported authority appeals, and uncited numerical claims — paired with the explicit reminder that *emotional language does not prove falsehood*.
@@ -115,6 +116,7 @@ Configure `backend/.env` (never commit `.env` files and never place API keys in 
 | `OLLAMA_MODEL` | `llama3.2:3b` | Local model used for extraction & explanations |
 | `NEWS_API_KEY` | *(empty)* | NewsAPI key for live news search & related coverage |
 | `TAVILY_API_KEY` | *(empty)* | Optional post-MVP web evidence search key |
+| `GOOGLE_FACT_CHECK_API_KEY` | *(empty)* | Optional Google Fact Check Tools API key for Check a Forward |
 | `DEMO_MODE` | `true` | Enables curated offline demo datasets when `true` or when `NEWS_API_KEY` is blank |
 | `MAX_ARTICLE_LENGTH` | `50000` | Maximum allowed article character length |
 
@@ -154,6 +156,7 @@ TruthLens works completely **without external API keys** when `DEMO_MODE=true` (
 | `GET` | `/api/history` | List recent analyses |
 | `DELETE` | `/api/history` | Clear all local history |
 | `DELETE` | `/api/analyses/{id}` | Delete a single analysis |
+| `POST` | `/api/forward-check` | Extract up to 3 claims from a pasted forward & query Google Fact Check Tools API |
 
 ---
 

@@ -11,6 +11,7 @@ interface TopBarProps {
 const routeTitles: Record<string, string> = {
   '/app': 'Workspace Overview',
   '/app/new': 'New Analysis',
+  '/app/forward-check': 'Check a Forward',
   '/app/search': 'Search News',
   '/app/history': 'Analysis History',
   '/app/how-it-works': 'How It Works',

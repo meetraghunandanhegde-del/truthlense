@@ -9,13 +9,17 @@ import LanguageAnalysisSection from '../components/LanguageAnalysisSection';
 import SourcesExplorer from '../components/SourcesExplorer';
 import TopBar from '../components/layout/TopBar';
 import NewAnalysisPage from '../pages/NewAnalysisPage';
+import ForwardCheckPage from '../pages/ForwardCheckPage';
 import type { Analysis, Claim, Source } from '../types';
+
+const mockCheckForward = vi.fn();
 
 vi.mock('../api', () => ({
   checkHealth: vi.fn().mockResolvedValue({ status: 'healthy', ollama_available: false }),
   analyzeUrl: vi.fn().mockRejectedValue(new Error('Unable to extract readable article text. Paste text instead.')),
   analyzeText: vi.fn().mockResolvedValue({ article_id: 1, analysis_id: 1 }),
   analyzeSample: vi.fn().mockResolvedValue({ article_id: 1, analysis_id: 1 }),
+  checkForward: (...args: unknown[]) => mockCheckForward(...args),
 }));
 
 const sampleClaim: Claim = {
@@ -247,5 +251,94 @@ describe('NewAnalysisPage validation & sample mode', () => {
     fireEvent.click(screen.getByRole('button', { name: /Analyze Text/i }));
 
     expect(screen.getByText(/exceeds the maximum supported length/i)).toBeInTheDocument();
+  });
+});
+
+describe('ForwardCheckPage', () => {
+  it('validates empty input and displays match, doubtful warning, no-match, and copy button', async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
+
+    mockCheckForward.mockResolvedValueOnce({
+      checked_at: '2026-12-25T00:00:00Z',
+      api_configured: true,
+      extracted_count: 2,
+      error_message: null,
+      disclaimer: '"No published fact-check found" does not mean a claim is true or false.',
+      claims: [
+        {
+          claim_number: 1,
+          claim_text: 'Electric vehicle sales rose 40% in Delhi.',
+          claim_type: 'statistic',
+          status: 'matched',
+          notice: null,
+          matches: [
+            {
+              reviewed_claim: 'Electric vehicle sales fell 40% in Delhi.',
+              publisher: 'Alt News',
+              rating: 'Misleading',
+              review_date: '2026-06-01',
+              url: 'https://altnews.in/ev-sales',
+              is_same_claim: false,
+              match_label: 'Related, may not be the same claim',
+              mismatch_reason: 'Negation or directional wording differs from your claim.',
+            },
+          ],
+        },
+        {
+          claim_number: 2,
+          claim_text: 'City buses added night routes this week.',
+          claim_type: 'fact',
+          status: 'no_match',
+          notice: 'No published fact-check found. This does not mean the claim is true or false.',
+          matches: [],
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <ForwardCheckPage />
+      </MemoryRouter>
+    );
+
+    // Empty input rejected client-side
+    fireEvent.click(screen.getByRole('button', { name: /Check Forward/i }));
+    expect(screen.getByText(/Please paste a forwarded message to check/i)).toBeInTheDocument();
+
+    // Valid forward displays match details, doubtful badge, no-match notice, and Copy button
+    const input = screen.getByLabelText(/Forwarded message/i);
+    fireEvent.change(input, {
+      target: { value: 'Electric vehicle sales rose 40% in Delhi. City buses added night routes.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Check Forward/i }));
+
+    expect(await screen.findByText('Alt News')).toBeInTheDocument();
+    expect(screen.getByText('Misleading')).toBeInTheDocument();
+    expect(screen.getByText('Related, may not be the same claim')).toBeInTheDocument();
+    expect(screen.getByText('Open fact-check')).toHaveAttribute('href', 'https://altnews.in/ev-sales');
+    expect(screen.getAllByText(/No published fact-check found/i).length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Copy result/i }));
+    expect(writeTextMock).toHaveBeenCalledTimes(1);
+    expect(writeTextMock.mock.calls[0][0]).toContain('Alt News');
+    expect(await screen.findByRole('button', { name: /Copied!/i })).toBeInTheDocument();
+  });
+
+  it('displays API failure cleanly', async () => {
+    mockCheckForward.mockRejectedValueOnce(new Error('Google Fact Check API rate limit reached.'));
+
+    render(
+      <MemoryRouter>
+        <ForwardCheckPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText(/Forwarded message/i), {
+      target: { value: 'Some forwarded message text to check.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Check Forward/i }));
+
+    expect(await screen.findByText(/Google Fact Check API rate limit reached/i)).toBeInTheDocument();
   });
 });

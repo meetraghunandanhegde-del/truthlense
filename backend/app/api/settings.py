@@ -17,6 +17,7 @@ def get_status():
         "ollama_model": settings.ollama_model,
         "news_api_configured": settings.news_api_key not in ("demo", "demo_key_replace_me", "your_newsapi_key_here", ""),
         "tavily_configured": bool(settings.TAVILY_API_KEY.strip()),
+        "fact_check_api_configured": bool(settings.GOOGLE_FACT_CHECK_API_KEY.strip()),
         "enable_tavily": settings.ENABLE_TAVILY,
         "enable_fact_check_api": settings.ENABLE_FACT_CHECK_API,
         "max_article_characters": settings.MAX_ARTICLE_LENGTH,

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   PlusCircle,
   Search,
+  MessageSquare,
   History,
   HelpCircle,
   Settings,
@@ -19,6 +20,7 @@ interface SidebarProps {
 const navItems = [
   { label: 'Overview', to: '/app', icon: LayoutDashboard },
   { label: 'New Analysis', to: '/app/new', icon: PlusCircle },
+  { label: 'Check a Forward', to: '/app/forward-check', icon: MessageSquare },
   { label: 'Search News', to: '/app/search', icon: Search },
   { label: 'Analysis History', to: '/app/history', icon: History },
   { label: 'How It Works', to: '/app/how-it-works', icon: HelpCircle },
