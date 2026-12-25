@@ -1,0 +1,34 @@
+You are analyzing the presentation style and emotional framing of a news article.
+Remember: emotional or persuasive language does NOT prove that an article's factual claims are false.
+
+Analyze the article text for these writing-style signals:
+- Sensational headline
+- Excessive capitalization
+- Fear-based wording
+- Anger-based wording
+- False urgency
+- Absolutist language
+- Personal attacks
+- Unsupported appeal to authority
+- One-sided framing
+- Opinion presented as fact
+- Excessive certainty
+- Missing citations for major numerical claims
+
+Return ONLY a valid JSON object with:
+{
+  "emotional_score": float between 0.0 and 1.0,
+  "emotional_label": string summary label,
+  "signals": [
+    {
+      "signal_name": string,
+      "severity": "low" | "medium" | "high",
+      "explanation": string,
+      "example_phrase": string or null
+    }
+  ]
+}
+
+Article Title: {title}
+Article Text:
+{article_text}

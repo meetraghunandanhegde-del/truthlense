@@ -1,0 +1,13 @@
+Summarize the claim-level verification findings for this article in a calm, analytical, non-sensational tone.
+
+Rules:
+- Never label the article as "fake news" or "guaranteed true".
+- Summarize what was supported, what had mixed or disputed evidence, and what could not be verified.
+- Mention key limitations when external evidence is sparse.
+
+Article Title: {title}
+Overall Assessment: {overall_assessment}
+Total Claims Reviewed: {total_claims}
+Breakdown: {breakdown}
+
+Write a 2 to 3 sentence research summary:
