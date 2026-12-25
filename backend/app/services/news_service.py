@@ -131,17 +131,22 @@ async def search_news(
     sort_by: str = "publishedAt",
     language: str = "en",
     from_date: str | None = None,
+    allow_demo_fallback: bool = True,
 ) -> dict[str, Any]:
     """
     Search for news articles via NewsAPI /everything endpoint.
 
-    Falls back gracefully to demo articles when:
-    - NEWS_API_KEY is empty / not configured
-    - The API request fails for any reason
+    Falls back gracefully to demo articles for discovery UI when
+    `allow_demo_fallback=True`; returns empty results when `allow_demo_fallback=False`
+    so demo articles are never used as evidence for real user-submitted inputs.
     """
+    filters_meta = {"sort_by": sort_by, "language": language, "from_date": from_date}
     key = settings.newsapi_key if hasattr(settings, "newsapi_key") else getattr(settings, "news_api_key", "")
-    if not key or key in ("demo", "demo_key_replace_me", "your_newsapi_key_here", ""):
-        return demo_news_results(query, sort_by=sort_by, language=language, from_date=from_date)
+    is_missing_key = not key or key in ("demo", "demo_key_replace_me", "your_newsapi_key_here", "")
+    if settings.DEMO_MODE or is_missing_key:
+        if allow_demo_fallback:
+            return demo_news_results(query, sort_by=sort_by, language=language, from_date=from_date)
+        return {"articles": [], "total": 0, "demo": False, "filters": filters_meta}
 
     base_url = getattr(settings, "newsapi_base_url", "https://newsapi.org/v2")
     valid_sort = sort_by if sort_by in ("publishedAt", "relevancy", "popularity") else "publishedAt"
@@ -170,8 +175,12 @@ async def search_news(
                 }
             # API returned error status
             logger.warning("NewsAPI returned non-ok status: %s", data.get("message"))
-            return demo_news_results(query, sort_by=valid_sort, language=language, from_date=from_date)
+            if allow_demo_fallback:
+                return demo_news_results(query, sort_by=valid_sort, language=language, from_date=from_date)
+            return {"articles": [], "total": 0, "demo": False, "filters": filters_meta}
 
     except Exception as exc:
         logger.warning("NewsAPI request failed: %s", exc)
-        return demo_news_results(query, sort_by=valid_sort, language=language, from_date=from_date)
+        if allow_demo_fallback:
+            return demo_news_results(query, sort_by=valid_sort, language=language, from_date=from_date)
+        return {"articles": [], "total": 0, "demo": False, "filters": filters_meta}

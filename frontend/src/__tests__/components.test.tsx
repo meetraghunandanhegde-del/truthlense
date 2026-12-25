@@ -8,10 +8,14 @@ import EvidenceDrawer from '../components/EvidenceDrawer';
 import LanguageAnalysisSection from '../components/LanguageAnalysisSection';
 import SourcesExplorer from '../components/SourcesExplorer';
 import TopBar from '../components/layout/TopBar';
+import NewAnalysisPage from '../pages/NewAnalysisPage';
 import type { Analysis, Claim, Source } from '../types';
 
 vi.mock('../api', () => ({
   checkHealth: vi.fn().mockResolvedValue({ status: 'healthy', ollama_available: false }),
+  analyzeUrl: vi.fn().mockRejectedValue(new Error('Unable to extract readable article text. Paste text instead.')),
+  analyzeText: vi.fn().mockResolvedValue({ article_id: 1, analysis_id: 1 }),
+  analyzeSample: vi.fn().mockResolvedValue({ article_id: 1, analysis_id: 1 }),
 }));
 
 const sampleClaim: Claim = {
@@ -225,5 +229,23 @@ describe('ClaimDistributionChart & AnalysisSummary', () => {
     expect(screen.getByText('Emotional Language Score: 15%')).toBeInTheDocument();
     expect(screen.getAllByText('Insufficient Evidence')).toHaveLength(2);
     expect(screen.getByText('Unverified')).toBeInTheDocument();
+  });
+});
+
+describe('NewAnalysisPage validation & sample mode', () => {
+  it('opens Samples tab from ?mode=sample and rejects >50,000 char text client-side', () => {
+    render(
+      <MemoryRouter initialEntries={['/app/new?mode=sample']}>
+        <NewAnalysisPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Solid-State Battery Breakthrough/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Paste Text'));
+    const textarea = screen.getByPlaceholderText(/Paste the full article text here/i);
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(50_005) } });
+    fireEvent.click(screen.getByRole('button', { name: /Analyze Text/i }));
+
+    expect(screen.getByText(/exceeds the maximum supported length/i)).toBeInTheDocument();
   });
 });

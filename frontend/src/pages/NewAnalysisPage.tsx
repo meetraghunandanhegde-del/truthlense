@@ -1,40 +1,25 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Link2, FileText, Newspaper, Search, AlertCircle } from 'lucide-react';
 import { clsx } from 'clsx';
 import Button from '../components/ui/Button';
 import { analyzeUrl, analyzeText, analyzeSample } from '../api';
+import { SAMPLE_ARTICLES } from '../lib/constants';
 
 type Tab = 'search' | 'url' | 'text' | 'sample';
 
-const SAMPLE_ARTICLES = [
-  {
-    id: 'climate_2024',
-    title: 'Global temperatures set record highs for third consecutive year',
-    source: 'Climate Monitor Weekly',
-    description:
-      'Scientists report that 2024 marks the third consecutive year of record-breaking global average temperatures, with the Arctic warming four times faster than the global average.',
-  },
-  {
-    id: 'ai_jobs_2024',
-    title: 'AI automation to displace 85 million jobs by 2025, report finds',
-    source: 'Tech Policy Review',
-    description:
-      'A World Economic Forum report projects that artificial intelligence and automation will displace 85 million jobs globally while creating 97 million new roles over the next five years.',
-  },
-  {
-    id: 'health_study_2024',
-    title: 'Ultra-processed foods linked to 32 health conditions in landmark study',
-    source: 'Health Science Daily',
-    description:
-      'An umbrella review of 45 meta-analyses finds associations between ultra-processed food consumption and 32 health conditions including cardiovascular disease, type 2 diabetes, and depression.',
-  },
-];
+const MAX_ARTICLE_CHARACTERS = 50_000;
 
 function isValidUrl(s: string) {
   try {
     const u = new URL(s);
-    return u.protocol === 'http:' || u.protocol === 'https:';
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1') {
+      return false;
+    }
+    if (host.endsWith('.local') || !host.includes('.')) return false;
+    return true;
   } catch {
     return false;
   }
@@ -42,7 +27,11 @@ function isValidUrl(s: string) {
 
 export default function NewAnalysisPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('url');
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode');
+  const [tab, setTab] = useState<Tab>(
+    initialMode === 'sample' || initialMode === 'text' || initialMode === 'url' ? initialMode : 'url'
+  );
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -50,6 +39,13 @@ export default function NewAnalysisPage() {
   const [loading, setLoading] = useState(false);
   const [sampleLoading, setSampleLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const m = searchParams.get('mode');
+    if (m === 'sample' || m === 'text' || m === 'url') {
+      setTab(m);
+    }
+  }, [searchParams]);
 
   const tabs: { id: Tab; label: string; icon: typeof Link2 }[] = [
     { id: 'search', label: 'Search News', icon: Search },
@@ -61,7 +57,9 @@ export default function NewAnalysisPage() {
   async function handleUrl() {
     setError(null);
     if (!url.trim()) return setError('Please enter a URL.');
-    if (!isValidUrl(url.trim())) return setError('Please enter a valid URL starting with http:// or https://');
+    if (!isValidUrl(url.trim())) {
+      return setError('Please enter a valid public URL starting with http:// or https://');
+    }
     setLoading(true);
     try {
       const { analysis_id } = await analyzeUrl(url.trim());
@@ -76,11 +74,21 @@ export default function NewAnalysisPage() {
 
   async function handleText() {
     setError(null);
-    if (!content.trim()) return setError('Please paste the article text.');
-    if (content.trim().length < 100) return setError('Content is too short (minimum 100 characters).');
+    const trimmed = content.trim();
+    if (!trimmed) return setError('Please paste the article text.');
+    if (trimmed.length < 100) return setError('Content is too short (minimum 100 characters).');
+    if (trimmed.length > MAX_ARTICLE_CHARACTERS) {
+      return setError(
+        `Article content exceeds the maximum supported length (${MAX_ARTICLE_CHARACTERS.toLocaleString()} characters).`
+      );
+    }
     setLoading(true);
     try {
-      const { analysis_id } = await analyzeText(title.trim() || 'Untitled Article', content.trim(), sourceName.trim() || undefined);
+      const { analysis_id } = await analyzeText(
+        title.trim() || 'Untitled Article',
+        trimmed,
+        sourceName.trim() || undefined
+      );
       navigate(`/app/analysis/${analysis_id}/progress`);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Failed to start analysis. Please try again.';
@@ -132,9 +140,20 @@ export default function NewAnalysisPage() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-lg px-4 py-3 mb-5 text-sm text-red-700 dark:text-red-300">
-          <AlertCircle size={15} className="mt-0.5 shrink-0" />
-          {error}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 rounded-lg px-4 py-3 mb-5 text-sm text-red-700 dark:text-red-300">
+          <div className="flex items-start gap-2">
+            <AlertCircle size={15} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+          {tab === 'url' && (
+            <button
+              type="button"
+              onClick={() => { setTab('text'); setError(null); }}
+              className="text-xs font-semibold underline shrink-0 text-red-800 dark:text-red-200 hover:opacity-80"
+            >
+              Switch to Paste Text
+            </button>
+          )}
         </div>
       )}
 
@@ -152,12 +171,19 @@ export default function NewAnalysisPage() {
               onKeyDown={(e) => e.key === 'Enter' && handleUrl()}
             />
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Paste any publicly accessible article URL. The page will be fetched and content extracted automatically.
+              Paste any publicly accessible article URL. Note: some sites or paywalls block automated extraction — you can paste article text manually if blocked.
             </p>
           </div>
-          <Button onClick={handleUrl} loading={loading} leftIcon={<Link2 size={15} />} className="w-full sm:w-auto">
-            Analyze URL
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleUrl} loading={loading} leftIcon={<Link2 size={15} />} className="w-full sm:w-auto">
+              Analyze URL
+            </Button>
+            {url && (
+              <Button variant="outline" onClick={() => { setUrl(''); setError(null); }}>
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -187,7 +213,16 @@ export default function NewAnalysisPage() {
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Article Content</label>
-              <span className="text-xs text-slate-400 dark:text-slate-500">{content.length.toLocaleString()} characters</span>
+              <span
+                className={clsx(
+                  'text-xs',
+                  content.length > MAX_ARTICLE_CHARACTERS
+                    ? 'text-red-600 dark:text-red-400 font-semibold'
+                    : 'text-slate-400 dark:text-slate-500'
+                )}
+              >
+                {content.length.toLocaleString()} / {MAX_ARTICLE_CHARACTERS.toLocaleString()} characters
+              </span>
             </div>
             <textarea
               value={content}
@@ -196,11 +231,20 @@ export default function NewAnalysisPage() {
               rows={10}
               className="w-full px-3 py-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-y"
             />
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Minimum 100 characters required.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Minimum 100 characters, maximum {MAX_ARTICLE_CHARACTERS.toLocaleString()} characters.
+            </p>
           </div>
-          <Button onClick={handleText} loading={loading} leftIcon={<FileText size={15} />} className="w-full sm:w-auto">
-            Analyze Text
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleText} loading={loading} leftIcon={<FileText size={15} />} className="w-full sm:w-auto">
+              Analyze Text
+            </Button>
+            {(content || title || sourceName) && (
+              <Button variant="outline" onClick={() => { setContent(''); setTitle(''); setSourceName(''); setError(null); }}>
+                Clear
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -208,14 +252,18 @@ export default function NewAnalysisPage() {
       {tab === 'sample' && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Try TruthLens on one of these pre-loaded sample articles to see how it works.
+            Try TruthLens on one of these clearly labeled sample demo articles (fictional/illustrative demo content).
           </p>
           {SAMPLE_ARTICLES.map((article) => (
             <div key={article.id} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 flex gap-4">
               <div className="flex-1 min-w-0">
                 <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-1">{article.title}</h3>
-                <p className="text-xs text-primary-600 dark:text-blue-400 font-medium mb-1.5">{article.source}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{article.description}</p>
+                <p className="text-xs text-primary-600 dark:text-blue-400 font-medium mb-1.5">
+                  {article.source} · {article.category}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">
+                  {article.content}
+                </p>
               </div>
               <div className="shrink-0 flex items-center">
                 <Button

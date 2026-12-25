@@ -1,15 +1,51 @@
 from __future__ import annotations
 
 import ipaddress
+import socket
 from urllib.parse import urlparse
 
 _BLOCKED_HOSTS = {"localhost", "127.0.0.1", "0.0.0.0", "::1"}
 
 
-def is_valid_url(url: str) -> bool:
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def _resolves_to_blocked_ip(hostname: str) -> bool:
+    """Resolve DNS and reject domains that resolve to private/loopback/link-local IPs."""
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except OSError:
+        # Offline environments or unresolvable test domains cannot resolve DNS;
+        # real network fetches will still fail safely at connect time.
+        return False
+
+    for info in infos:
+        sockaddr = info[4]
+        if not sockaddr:
+            continue
+        raw_ip = str(sockaddr[0]).split("%")[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+            if _is_blocked_ip(ip):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def is_valid_url(url: str, check_dns: bool = True) -> bool:
     """
     Validate whether the given string is a safe, public HTTP or HTTPS URL.
-    Rejects local/loopback/private network hosts to prevent SSRF during extraction.
+    Rejects local/loopback/private network hosts and domains resolving to private IPs
+    to prevent SSRF during extraction.
     """
     if not url or not isinstance(url, str):
         return False
@@ -25,15 +61,61 @@ def is_valid_url(url: str) -> bool:
             return False
         try:
             ip = ipaddress.ip_address(hostname)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            if _is_blocked_ip(ip):
                 return False
         except ValueError:
             # Domain name (not raw IP); require at least one dot
             if "." not in hostname:
                 return False
+            if check_dns and _resolves_to_blocked_ip(hostname):
+                return False
         return True
     except Exception:
         return False
+
+
+def resolve_public_ip(url: str) -> str:
+    """
+    Validate URL safety, resolve DNS once, verify all resolved IPs are public,
+    and return the pinned public IP address to connect to directly.
+    Raises ValueError if the URL is invalid, unresolvable, or resolves to a restricted IP.
+    """
+    if not is_valid_url(url, check_dns=False):
+        raise ValueError("Invalid web address. Please provide a full URL starting with http:// or https://")
+
+    hostname = (urlparse(url.strip()).hostname or "").lower()
+    try:
+        ip = ipaddress.ip_address(hostname)
+        if _is_blocked_ip(ip):
+            raise ValueError("Restricted IP address is not allowed.")
+        return str(ip)
+    except ValueError as exc:
+        if "Restricted" in str(exc):
+            raise
+
+    try:
+        infos = socket.getaddrinfo(hostname, None)
+    except OSError as exc:
+        raise ValueError(f"Could not resolve host '{hostname}'.") from exc
+
+    public_ips: list[str] = []
+    for info in infos:
+        sockaddr = info[4]
+        if not sockaddr:
+            continue
+        raw_ip = str(sockaddr[0]).split("%")[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            continue
+        if _is_blocked_ip(ip):
+            raise ValueError(f"Host '{hostname}' resolved to a restricted network address.")
+        public_ips.append(str(ip))
+
+    if not public_ips:
+        raise ValueError(f"No public IP addresses found for '{hostname}'.")
+
+    return public_ips[0]
 
 
 def validate_article_text(

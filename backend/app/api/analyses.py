@@ -43,10 +43,10 @@ def analyze_text_alias(payload: TextSubmission, background_tasks: BackgroundTask
     return analyze_from_text(payload, background_tasks, db)
 
 
-@router.post("/sample", response_model=AnalysisInitiationResponse, status_code=201)
-@router.post("/from-sample", response_model=AnalysisInitiationResponse, status_code=201)
-def analyze_sample_alias(payload: SampleSubmission, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
-    return analyze_from_sample(payload, background_tasks, db)
+@router.post("/sample", response_model=AnalysisInitiationResponse, status_code=200)
+@router.post("/from-sample", response_model=AnalysisInitiationResponse, status_code=200)
+def analyze_sample_alias(payload: SampleSubmission, db: Session = Depends(get_db)):
+    return analyze_from_sample(payload, db)
 
 
 @router.post("/search-article", response_model=AnalysisInitiationResponse, status_code=201)

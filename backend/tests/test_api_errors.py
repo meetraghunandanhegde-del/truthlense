@@ -201,3 +201,60 @@ async def test_newsapi_network_error_falls_back_to_demo(monkeypatch):
     res = await news_service.search_news("artificial intelligence")
     assert res["demo"] is True
     assert len(res["articles"]) > 0
+
+
+@pytest.mark.asyncio
+async def test_real_input_never_uses_demo_articles_as_evidence(monkeypatch):
+    """When NewsAPI is missing or fails, real user input must NOT cite [DEMO] articles as evidence."""
+    from app.models.analysis import Analysis
+    from app.models.claim import Claim
+    from app.models.evidence import Evidence
+    from app.models.source import Source
+
+    monkeypatch.setattr(settings, "NEWSAPI_KEY", "")
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+
+    # Also patch search_news called by pipeline so it returns the demo-fallback shape when invoked with defaults
+    db = TestingSessionLocal()
+    try:
+        art = Article(
+            title="Real User Submission on EV Sales",
+            source_name="Direct Input",
+            source_domain="",
+            url="",
+            content=(
+                "Electric vehicle sales rose 40 percent in Q3 2026 worldwide according to new figures. "
+                "Battery pack prices simultaneously declined across major manufacturing hubs."
+            ),
+            content_hash="test_real_no_demo_ev_hash_123",
+            input_method="text",
+        )
+        db.add(art)
+        db.commit()
+        db.refresh(art)
+
+        ana = Analysis(article_id=art.id, status="pending", progress_step=1)
+        db.add(ana)
+        db.commit()
+        db.refresh(ana)
+        analysis_id = ana.id
+    finally:
+        db.close()
+
+    await pipeline_service.run_analysis_pipeline(analysis_id)
+
+    db = TestingSessionLocal()
+    try:
+        sources = db.query(Source).filter(Source.analysis_id == analysis_id).all()
+        claims = db.query(Claim).filter(Claim.analysis_id == analysis_id).all()
+        evidence = (
+            db.query(Evidence)
+            .join(Claim, Evidence.claim_id == Claim.id)
+            .filter(Claim.analysis_id == analysis_id)
+            .all()
+        )
+        assert not any("demo" in (s.name or "").lower() or "example.com" in (s.url or "") for s in sources)
+        assert len(evidence) == 0
+        assert all(c.verdict in ("insufficient_evidence", "unverified") for c in claims)
+    finally:
+        db.close()

@@ -205,21 +205,24 @@ def analyze_from_sample(
     db: Session = Depends(get_db),
 ):
     """Link directly to one of the seeded sample verification reports."""
-    # Find pre-existing seeded analysis
     sample_id = str(payload.sample_id).lower()
 
-    query = db.query(Analysis).join(Article)
-    if "ev" in sample_id or "battery" in sample_id or sample_id == "2":
-        analysis = query.filter(Article.title.ilike("%battery%")).first()
-    elif "solar" in sample_id or "climate" in sample_id or sample_id == "3":
-        analysis = query.filter(Article.title.ilike("%solar%")).first()
-    else:
-        # Default to AI Quantum sample
-        analysis = query.filter(Article.title.ilike("%quantum%")).first()
+    def _find_sample():
+        query = db.query(Analysis).join(Article)
+        if "ev" in sample_id or "battery" in sample_id or sample_id == "2":
+            found = query.filter(Article.title.ilike("%battery%")).first()
+        elif "solar" in sample_id or "climate" in sample_id or sample_id == "3":
+            found = query.filter(Article.title.ilike("%solar%")).first()
+        else:
+            found = query.filter(Article.title.ilike("%quantum%")).first()
+        return found or db.query(Analysis).first()
 
+    analysis = _find_sample()
     if not analysis:
-        # Fallback to the first available analysis in DB
-        analysis = db.query(Analysis).first()
+        from app.services.demo_service import seed_demo_data
+
+        seed_demo_data(db)
+        analysis = _find_sample()
 
     if not analysis:
         raise HTTPException(

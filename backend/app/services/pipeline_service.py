@@ -113,6 +113,7 @@ async def run_analysis_pipeline(analysis_id: int) -> None:
         article_title = article.title or ""
         article_content = article.content or ""
         article_url = article.url or ""
+        article_input_method = (article.input_method or "text").lower()
 
         _update_step(db, analysis_id, 1, PIPELINE_STEPS[0][1])
     finally:
@@ -178,10 +179,18 @@ async def run_analysis_pipeline(analysis_id: int) -> None:
         if not queries:
             queries = ["news"]
 
+        allow_demo_evidence = article_input_method == "sample"
         raw_articles_by_url: dict[str, dict[str, Any]] = {}
         for q in queries:
-            news_result = await search_news(q, page=1, page_size=5)
+            news_result = await search_news(
+                q,
+                page=1,
+                page_size=5,
+                allow_demo_fallback=allow_demo_evidence,
+            )
             is_demo_batch = bool(news_result.get("demo", False))
+            if is_demo_batch and not allow_demo_evidence:
+                continue
             for na in news_result.get("articles", []):
                 url = str(na.get("url") or "").strip()
                 if not url or (article_url and url == article_url):

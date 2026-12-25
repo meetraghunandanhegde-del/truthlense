@@ -275,3 +275,16 @@ async def test_extract_claims_retries_with_repair_prompt_on_invalid_json(monkeyp
     assert calls["count"] == 2
     assert len(result) == 1
     assert result[0]["text"] == "Solar capacity grew 30% in 2026."
+
+
+def test_fallback_claims_does_not_store_ollama_notice_as_claim():
+    from app.services.ollama_client import get_fallback_claims
+
+    article = (
+        "Solar capacity grew 30 percent globally in 2026 according to new market figures. "
+        "Average utility battery storage costs declined 18 percent over the same period."
+    )
+    claims = get_fallback_claims(article)
+    assert len(claims) == 2
+    assert not any("ollama" in c["text"].lower() or "automated llm" in c["text"].lower() for c in claims)
+    assert [c["claim_number"] for c in claims] == [1, 2]

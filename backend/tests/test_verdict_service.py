@@ -89,6 +89,38 @@ def test_classify_contradiction_cue():
     assert rel == "contradicts"
 
 
+def test_classify_opposite_direction_polarity_contradicts():
+    snippet = "Electric vehicle sales rose 40% in Q3 2026 according to industry figures."
+    rose_claim = "Electric vehicle sales rose 40% in Q3 2026."
+    fell_claim = "Electric vehicle sales fell 40% in Q3 2026."
+
+    assert (
+        classify_relationship(rose_claim, snippet, compute_relevance_score(rose_claim, snippet))
+        == "supports"
+    )
+    assert (
+        classify_relationship(fell_claim, snippet, compute_relevance_score(fell_claim, snippet))
+        == "contradicts"
+    )
+
+    assert (
+        classify_relationship(
+            "Solar module prices increased by 30% last year.",
+            "Global solar module prices decreased by 30% last year.",
+            0.75,
+        )
+        == "contradicts"
+    )
+    assert (
+        classify_relationship(
+            "The new battery technology is safe for commercial aircraft.",
+            "Aviation regulators concluded the new battery technology is not safe for commercial aircraft.",
+            0.75,
+        )
+        == "contradicts"
+    )
+
+
 # ---------------------------------------------------------------------------
 # verdict_service tests
 # ---------------------------------------------------------------------------

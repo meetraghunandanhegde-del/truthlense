@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import sessionmaker
 
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.services.demo_service import seed_demo_data
@@ -35,9 +36,16 @@ def setup_test_db():
     db = TestingSessionLocal()
     seed_demo_data(db)
     db.close()
+    # Force Demo Mode for deterministic offline testing in this module
+    orig_demo_mode = settings.DEMO_MODE
+    orig_news_key = settings.NEWSAPI_KEY
+    settings.DEMO_MODE = True
+    settings.NEWSAPI_KEY = ""
     # Override FastAPI dependency
     app.dependency_overrides[get_db] = override_get_db
     yield
+    settings.DEMO_MODE = orig_demo_mode
+    settings.NEWSAPI_KEY = orig_news_key
     app.dependency_overrides.clear()
     Base.metadata.drop_all(bind=test_engine)
 
@@ -154,6 +162,14 @@ def test_get_analysis_report_markdown():
 def test_get_analysis_404():
     response = client.get("/api/analyses/999999")
     assert response.status_code == 404
+
+
+def test_analyses_from_sample_alias():
+    response = client.post("/api/analyses/from-sample", json={"sample_id": "tech"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "completed"
+    assert "analysis_id" in data
 
 
 def test_news_search_demo():

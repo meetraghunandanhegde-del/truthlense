@@ -186,41 +186,22 @@ async def generate_evidence_explanation(
 
 def get_fallback_claims(content: str) -> list[dict]:
     """
-    Generate deterministic heuristic + notice claims when Ollama is unavailable.
-
-    Includes an explicit notice that Ollama was unavailable plus heuristic
-    sentences extracted directly from the article text so the rest of the
-    evidence pipeline can still run meaningfully.
+    Generate deterministic heuristic claims directly from article sentences when
+    Ollama is unavailable, without storing system error notices as claims.
     """
     import re
 
-    claims: list[dict] = [
-        {
-            "claim_number": 1,
-            "text": (
-                "Automated LLM claim extraction could not run because the local Ollama "
-                "service was unavailable; heuristic sentence extraction was used."
-            ),
-            "claim_type": "fact",
-            "importance": "low",
-            "verdict": "unverified",
-            "confidence": 0.0,
-            "explanation": (
-                "Ollama LLM service was unavailable during analysis. "
-                "Start Ollama with llama3.2:3b for full AI-assisted claim extraction."
-            ),
-            "original_paragraph": 1,
-            "search_query": None,
-        }
-    ]
-
-    # Extract up to 3 informative sentences from the article itself (without inventing anything)
+    cleaned = content.strip()
     sentences = [
         s.strip()
-        for s in re.split(r"(?<=[.!?])\s+", content.strip())
-        if 35 <= len(s.strip()) <= 320
+        for s in re.split(r"(?<=[.!?])\s+", cleaned)
+        if 25 <= len(s.strip()) <= 320
     ]
-    for idx, sentence in enumerate(sentences[:3], start=2):
+    if not sentences and cleaned:
+        sentences = [cleaned[:320]]
+
+    claims: list[dict] = []
+    for idx, sentence in enumerate(sentences[:5], start=1):
         has_number = bool(re.search(r"\d+%?|\$\d+", sentence))
         is_future = bool(re.search(r"\b(will|predict|project|forecast|by 20\d\d|expect)\b", sentence.lower()))
         ctype = "prediction" if is_future else ("statistic" if has_number else "fact")

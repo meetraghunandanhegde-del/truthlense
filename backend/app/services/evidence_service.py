@@ -38,6 +38,58 @@ _SUPPORT_MARKERS = (
     "reported", "demonstrated", "consistent with", "corroborate", "record",
 )
 
+_OPPOSITE_POLARITY_GROUPS: list[tuple[set[str], set[str]]] = [
+    (
+        {
+            "rise", "rose", "risen", "rising", "increase", "increased", "increases",
+            "increasing", "grow", "grew", "grown", "growing", "growth", "surge",
+            "surged", "surges", "surging", "jump", "jumped", "climb", "climbed",
+            "gain", "gained", "gains", "higher", "expand", "expanded", "expansion",
+            "accelerate", "accelerated", "more", "up",
+        },
+        {
+            "fall", "fell", "fallen", "falling", "decrease", "decreased", "decreases",
+            "decreasing", "drop", "dropped", "drops", "dropping", "decline", "declined",
+            "declines", "declining", "shrink", "shrank", "shrinking", "plummet",
+            "plummeted", "slump", "slumped", "loss", "losses", "lower", "contract",
+            "contracted", "contraction", "slow", "slowed", "fewer", "less", "down",
+        },
+    ),
+    (
+        {"safe", "effective", "proven", "confirmed", "legal", "approved", "allowed", "always"},
+        {"unsafe", "ineffective", "unproven", "denied", "illegal", "rejected", "banned", "never"},
+    ),
+]
+
+_NEGATION_TOKENS = {
+    "not", "no", "never", "neither", "nor", "cannot",
+    "can't", "didn't", "doesn't", "don't", "isn't", "aren't", "wasn't", "weren't", "won't",
+}
+
+
+def _has_polarity_conflict(claim_text: str, snippet_text: str) -> bool:
+    """Detect opposite directional verbs/adjectives or asymmetric negation between claim and snippet."""
+    claim_tokens = set(re.findall(r"[a-z']+", claim_text.lower()))
+    snip_tokens = set(re.findall(r"[a-z']+", snippet_text.lower()))
+
+    for pos_words, neg_words in _OPPOSITE_POLARITY_GROUPS:
+        c_pos = bool(claim_tokens & pos_words)
+        c_neg = bool(claim_tokens & neg_words)
+        s_pos = bool(snip_tokens & pos_words)
+        s_neg = bool(snip_tokens & neg_words)
+
+        c_dir = (1 if c_pos else 0) - (1 if c_neg else 0)
+        s_dir = (1 if s_pos else 0) - (1 if s_neg else 0)
+        if c_dir != 0 and s_dir != 0 and c_dir != s_dir:
+            return True
+
+    c_has_neg = bool(claim_tokens & _NEGATION_TOKENS)
+    s_has_neg = bool(snip_tokens & _NEGATION_TOKENS)
+    if c_has_neg != s_has_neg:
+        return True
+
+    return False
+
 
 def normalize_source_text(raw_text: str) -> str:
     """Clean HTML fragments, NewsAPI truncation markers like [+123 chars], and extra whitespace."""
@@ -114,6 +166,10 @@ def classify_relationship(claim_text: str, snippet_text: str, relevance: float) 
 
     # Explicit negation/contradiction phrasing that isn't simply echoed from the claim itself
     claim_has_neg = any(m in lower_claim for m in ("not ", "no evidence", "never", "cannot"))
+
+    # Opposite directional/negation stance on overlapping subject terms contradicts the claim
+    if relevance >= 0.30 and _has_polarity_conflict(claim_text, snippet_text):
+        return "contradicts"
 
     if has_contradiction_cue and not claim_has_neg:
         if numbers_match or has_support_cue:

@@ -183,3 +183,12 @@ def test_analysis_status_polling():
     list_resp = client.get("/api/analyses")
     assert list_resp.status_code == 200
     assert isinstance(list_resp.json(), list)
+
+
+def test_sample_still_works_after_clear_history():
+    del_resp = client.delete("/api/history")
+    assert del_resp.status_code == 200
+
+    sample_resp = client.post("/api/articles/from-sample", json={"sample_id": "sample-ev-battery"})
+    assert sample_resp.status_code == 200
+    assert sample_resp.json()["status"] == "completed"
